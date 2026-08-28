@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { UploadCloud, FileText, FileSpreadsheet, Activity, CheckCircle, AlertTriangle, XCircle, TrendingUp } from 'lucide-react';
+import { UploadCloud, FileText, FileSpreadsheet, Activity, CheckCircle, AlertTriangle, XCircle, TrendingUp, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import './index.css';
 
 function App() {
@@ -8,6 +9,35 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [error, setError] = useState(null);
+
+  const downloadExcel = () => {
+    if (!results?.baseline_model?.cash_flows) return;
+
+    const rows = results.baseline_model.cash_flows.map((cf) => ({
+      'Year': `Year ${cf.year}`,
+      'Gross Potential Income': Math.round(cf.gross_potential_income),
+      'Effective Gross Income': Math.round(cf.effective_gross_income),
+      'Operating Expenses': Math.round(cf.operating_expenses),
+      'Net Operating Income': Math.round(cf.net_operating_income),
+    }));
+
+    const totalNOI = results.baseline_model.cash_flows.reduce((sum, cf) => sum + cf.net_operating_income, 0);
+    rows.push({
+      'Year': 'Total NOI (10-Year)',
+      'Gross Potential Income': '',
+      'Effective Gross Income': '',
+      'Operating Expenses': '',
+      'Net Operating Income': Math.round(totalNOI),
+    });
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 20 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'DCF Model');
+    XLSX.writeFile(wb, `${results.om_property_name || 'DCF'}_10yr_model.xlsx`);
+  };
 
   const handleFileDrop = (e, setter) => {
     e.preventDefault();
@@ -60,8 +90,7 @@ function App() {
   return (
     <div className="app-container">
       <header className="header">
-        <h1>Acquios Intel</h1>
-        <p>AI-Powered Commercial Real Estate Underwriting</p>
+        <h1>AI-Powered Commercial Real Estate Underwriting</h1>
       </header>
 
       {!results && (
@@ -242,7 +271,7 @@ function App() {
                           </tr>
                         </thead>
                         <tbody>
-                          {results.baseline_model.cash_flows.slice(0, 5).map((cf) => (
+                          {results.baseline_model.cash_flows.map((cf) => (
                             <tr key={cf.year}>
                               <td>Yr {cf.year}</td>
                               <td>${cf.gross_potential_income.toLocaleString(undefined, {maximumFractionDigits:0})}</td>
@@ -251,10 +280,21 @@ function App() {
                               <td style={{color: 'var(--success)'}}>${cf.net_operating_income.toLocaleString(undefined, {maximumFractionDigits:0})}</td>
                             </tr>
                           ))}
+                          <tr style={{borderTop: '2px solid var(--border-subtle)', fontWeight: 700}}>
+                            <td colSpan={4} style={{textAlign: 'right', paddingRight: '1rem'}}>Total NOI (10-Year)</td>
+                            <td style={{color: 'var(--success)'}}>
+                              ${results.baseline_model.cash_flows.reduce((sum, cf) => sum + cf.net_operating_income, 0).toLocaleString(undefined, {maximumFractionDigits: 0})}
+                            </td>
+                          </tr>
                         </tbody>
                       </table>
                       <div style={{textAlign: 'center', padding: '0.5rem', fontSize:'0.8rem', color: 'var(--text-muted)'}}>
-                        Showing Years 1-5 of 10
+                        10-Year Discounted Cash Flow Projection
+                      </div>
+                      <div style={{textAlign: 'center', marginTop: '0.5rem'}}>
+                        <button className="btn" onClick={downloadExcel} style={{fontSize: '0.85rem', padding: '0.5rem 1.2rem'}}>
+                          <Download size={16} /> Download as Excel
+                        </button>
                       </div>
                     </div>
 
